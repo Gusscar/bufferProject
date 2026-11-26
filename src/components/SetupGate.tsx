@@ -1,13 +1,20 @@
 import Image from "next/image";
 import { IconKey, IconSparkles } from "@/components/icons";
 import { SetupForm } from "@/components/SetupForm";
+import { getActiveSkin } from "@/lib/skins";
 
-export function SetupGate() {
+export async function SetupGate() {
+  const skin = await getActiveSkin();
+  const hero =
+    skin.id === "tribuu"
+      ? skin.hero || skin.decor?.family || "/brand/tribuu/hero.webp"
+      : "/illustrations/hug.webp";
+
   return (
     <div className="flex min-h-[70vh] items-center justify-center">
       <div className="neu-raised w-full max-w-xl p-8">
         <Image
-          src="/illustrations/hug.webp"
+          src={hero}
           alt=""
           width={640}
           height={478}
@@ -21,7 +28,7 @@ export function SetupGate() {
           Conecta tu cuenta de Buffer
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted">
-          PublishFlow usa la API pública de Buffer para listar tus canales,
+          Este panel usa la API pública de Buffer para listar canales,
           programar publicaciones y leer métricas. La clave se guarda solo en el
           servidor de esta app (en memoria), nunca se envía al navegador.
         </p>

@@ -1,6 +1,8 @@
-import { getStore } from "@/lib/store";
+import { getStore, getPublicBaseUrl } from "@/lib/store";
 import { getBrand } from "@/lib/brand";
 import { getAccount, getChannels, BufferError } from "@/lib/buffer";
+import { getMetaConfig, isMetaConfigured } from "@/lib/meta";
+import { getActiveSkinId, listSkins } from "@/lib/skins";
 import { SettingsForm } from "@/components/settings/SettingsForm";
 import type { Account, Channel } from "@/types";
 
@@ -28,6 +30,18 @@ export default async function SettingsPage() {
   }
 
   const brand = await getBrand();
+  const meta = getMetaConfig();
+  const base = getPublicBaseUrl();
+  const skins = listSkins().map((s) => ({
+    id: s.id,
+    name: s.name,
+    tagline: s.tagline,
+    description: s.description,
+    logoMark: s.logoMark,
+    logoLockup: s.logoLockup,
+    wordmark: s.wordmark,
+    hero: s.hero,
+  }));
 
   return (
     <SettingsForm
@@ -37,6 +51,11 @@ export default async function SettingsPage() {
       model={store.pollinationsModel}
       llmModel={store.llmModel}
       brand={brand}
+      metaConfigured={isMetaConfigured()}
+      metaUsername={meta.igUsername}
+      metaWebhookUrl={base ? `${base}/api/meta/webhook` : null}
+      skinId={await getActiveSkinId()}
+      skins={skins}
     />
   );
 }

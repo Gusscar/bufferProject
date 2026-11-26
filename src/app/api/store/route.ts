@@ -8,7 +8,8 @@ import {
   setPollinationsApiKey,
 } from "@/lib/store";
 import { getBrand, setBrand } from "@/lib/brand";
-import type { BrandProfile } from "@/types";
+import { getActiveSkinId, listSkins, setActiveSkinId } from "@/lib/skins";
+import type { BrandProfile, SkinId } from "@/types";
 
 type Body =
   | { action: "list" }
@@ -17,6 +18,7 @@ type Body =
   | { action: "setModel"; model: string }
   | { action: "setLlmModel"; model: string }
   | { action: "setBrand"; brand: Partial<BrandProfile> }
+  | { action: "setSkin"; skinId: SkinId }
   | {
       action: "addSnapshot";
       snapshot: { date: string; metrics: Record<string, number>; channelFilter: string };
@@ -31,6 +33,14 @@ export async function GET() {
     llmModel: store.llmModel,
     snapshots: listSnapshots(),
     brand: await getBrand(),
+    skinId: await getActiveSkinId(),
+    skins: listSkins().map((s) => ({
+      id: s.id,
+      name: s.name,
+      tagline: s.tagline,
+      description: s.description,
+      logoMark: s.logoMark,
+    })),
   });
 }
 
@@ -81,6 +91,18 @@ export async function POST(request: Request) {
     case "setBrand": {
       const brand = await setBrand(body.brand);
       return NextResponse.json({ ok: true, brand });
+    }
+
+    case "setSkin": {
+      if (body.skinId !== "ninos-de-la-luz" && body.skinId !== "tribuu") {
+        return NextResponse.json({ error: "Skin no válido." }, { status: 400 });
+      }
+      const skin = await setActiveSkinId(body.skinId);
+      return NextResponse.json({
+        ok: true,
+        skinId: skin.id,
+        brand: getStore().brand,
+      });
     }
 
     case "addSnapshot": {

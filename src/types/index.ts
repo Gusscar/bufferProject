@@ -148,6 +148,50 @@ export interface BrandProfile {
   hashtags: string;
 }
 
+/* ---------- Instagram / Meta inbox ---------- */
+
+export type InboxKind = "comment" | "dm";
+
+export type InboxItemStatus = "open" | "replied" | "ignored" | "auto_replied";
+
+export interface MetaConnection {
+  accessToken?: string;
+  igUserId?: string;
+  igUsername?: string;
+  graphHost: "graph.instagram.com" | "graph.facebook.com";
+  apiVersion: string;
+}
+
+export interface InboxAutomation {
+  commentsEnabled: boolean;
+  messagesEnabled: boolean;
+  discloseBot: boolean;
+  maxChars: number;
+}
+
+export interface InboxMessage {
+  id: string;
+  kind: InboxKind;
+  /** Comment ID or message mid */
+  externalId: string;
+  /** Media ID for comments; conversation/thread key for DMs */
+  threadId: string;
+  mediaId?: string | null;
+  parentCommentId?: string | null;
+  fromId: string;
+  fromUsername?: string | null;
+  text: string;
+  createdAt: string;
+  permalink?: string | null;
+  status: InboxItemStatus;
+  replyText?: string | null;
+  repliedAt?: string | null;
+  autoReplied?: boolean;
+  direction: "inbound" | "outbound";
+}
+
+export type SkinId = "ninos-de-la-luz" | "tribuu";
+
 export interface AppStore {
   bufferApiKey?: string;
   pollinationsApiKey?: string;
@@ -157,4 +201,8 @@ export interface AppStore {
   snapshots: KpiSnapshot[];
   bufferCache: Record<string, { ts: number; value: unknown }>;
   brand: BrandProfile;
+  skinId: SkinId;
+  meta: MetaConnection;
+  inboxAutomation: InboxAutomation;
+  inbox: InboxMessage[];
 }

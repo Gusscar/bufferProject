@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChannelAvatar } from "@/components/ChannelAvatar";
@@ -13,13 +14,25 @@ import { listTextModels } from "@/lib/llm";
 import { cn, SERVICE_LABEL } from "@/lib/format";
 import {
   IconAlert,
+  IconChat,
   IconCheck,
   IconKey,
   IconSparkles,
   IconStack,
 } from "@/components/icons";
-import type { Account, BrandProfile, Channel } from "@/types";
+import type { Account, BrandProfile, Channel, MetaConnection, SkinId } from "@/types";
 import { SetupForm } from "@/components/SetupForm";
+
+type SkinOption = {
+  id: SkinId;
+  name: string;
+  tagline: string;
+  description: string;
+  logoMark: string;
+  logoLockup: string;
+  wordmark?: string;
+  hero?: string;
+};
 
 export function SettingsForm({
   configured,
@@ -28,6 +41,11 @@ export function SettingsForm({
   model,
   llmModel,
   brand,
+  metaConfigured,
+  metaUsername,
+  metaWebhookUrl,
+  skinId,
+  skins,
 }: {
   configured: boolean;
   account: Account | null;
@@ -35,6 +53,11 @@ export function SettingsForm({
   model: string;
   llmModel: string;
   brand: BrandProfile;
+  metaConfigured: boolean;
+  metaUsername?: string | null;
+  metaWebhookUrl?: string | null;
+  skinId: SkinId;
+  skins: SkinOption[];
 }) {
   const router = useRouter();
   const [key, setKey] = useState("");
@@ -51,6 +74,16 @@ export function SettingsForm({
   const [brandForm, setBrandForm] = useState<BrandProfile>(brand);
   const [savingBrand, setSavingBrand] = useState(false);
   const [brandMessage, setBrandMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const [metaToken, setMetaToken] = useState("");
+  const [metaIgUserId, setMetaIgUserId] = useState("");
+  const [metaHost, setMetaHost] = useState<MetaConnection["graphHost"]>("graph.instagram.com");
+  const [savingMeta, setSavingMeta] = useState(false);
+  const [metaMessage, setMetaMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const [metaOk, setMetaOk] = useState(metaConfigured);
+  const [metaUser, setMetaUser] = useState(metaUsername ?? null);
+  const [activeSkin, setActiveSkin] = useState<SkinId>(skinId);
+  const [savingSkin, setSavingSkin] = useState(false);
+  const [skinMessage, setSkinMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
 
   async function saveKey(e: React.FormEvent) {
     e.preventDefault();
@@ -174,14 +207,195 @@ export function SettingsForm({
     }
   }
 
+  async function chooseSkin(next: SkinId) {
+    if (next === activeSkin) return;
+    setSavingSkin(true);
+    setSkinMessage(null);
+    try {
+      const res = await fetch("/api/store", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "setSkin", skinId: next }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        brand?: BrandProfile;
+      };
+      if (!res.ok) throw new Error(json.error ?? "No se pudo cambiar el skin.");
+      setActiveSkin(next);
+      if (json.brand) setBrandForm(json.brand);
+      document.documentElement.setAttribute("data-skin", next);
+      setSkinMessage({
+        kind: "ok",
+        text: `Skin “${skins.find((s) => s.id === next)?.name ?? next}” activado.`,
+      });
+      router.refresh();
+    } catch (e) {
+      setSkinMessage({
+        kind: "error",
+        text: e instanceof Error ? e.message : "Error al cambiar skin.",
+      });
+    } finally {
+      setSavingSkin(false);
+    }
+  }
+
+  async function saveMeta(e: React.FormEvent) {
+    e.preventDefault();
+    if (!metaToken.trim() || !metaIgUserId.trim()) return;
+    setSavingMeta(true);
+    setMetaMessage(null);
+    try {
+      const res = await fetch("/api/meta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "setConnection",
+          accessToken: metaToken,
+          igUserId: metaIgUserId,
+          graphHost: metaHost,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        igUsername?: string | null;
+      };
+      if (!res.ok) throw new Error(json.error ?? "No se pudo guardar Meta.");
+      const test = await fetch("/api/meta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "testConnection" }),
+      });
+      const testJson = (await test.json().catch(() => ({}))) as {
+        error?: string;
+        profile?: { username?: string };
+      };
+      if (!test.ok) {
+        setMetaOk(true);
+        setMetaMessage({
+          kind: "error",
+          text: `Guardado, pero la prueba falló: ${testJson.error ?? "revisa el token."}`,
+        });
+        return;
+      }
+      setMetaOk(true);
+      setMetaUser(testJson.profile?.username ?? json.igUsername ?? null);
+      setMetaToken("");
+      setMetaMessage({
+        kind: "ok",
+        text: `Instagram conectado${testJson.profile?.username ? ` (@${testJson.profile.username})` : ""}.`,
+      });
+      router.refresh();
+    } catch (err) {
+      setMetaMessage({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Error de red.",
+      });
+    } finally {
+      setSavingMeta(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <section className="neu-raised p-5">
         <h1 className="text-xl font-extrabold tracking-tight">Ajustes</h1>
         <p className="mt-1 text-sm text-muted">
-          Configuración de la API key de Buffer y del generador de imágenes.
+          Skin de marca, Buffer, Instagram/Meta e IA.
         </p>
       </section>
+
+      <NeuCard className="flex flex-col gap-4">
+        <h2 className="flex items-center gap-2 text-sm font-bold">
+          <IconStack className="text-accent" /> Skin de marca
+        </h2>
+        <p className="text-sm text-muted">
+          Cambia colores, logos y branding del panel. El skin actual de Niños de la Luz
+          queda guardado; Tribuu usa la paleta oficial (amarillo, coral y verde).
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {skins.map((skin) => {
+            const selected = activeSkin === skin.id;
+            const isTribuu = skin.id === "tribuu";
+            return (
+              <button
+                key={skin.id}
+                type="button"
+                disabled={savingSkin}
+                onClick={() => void chooseSkin(skin.id)}
+                className={cn(
+                  "neu-raised-sm flex flex-col gap-3 overflow-hidden p-0 text-left transition-all",
+                  selected && "ring-2 ring-accent",
+                )}
+              >
+                {isTribuu ? (
+                  <span className="relative block overflow-hidden bg-[var(--warning)] px-4 py-5">
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute -right-4 -top-6 h-20 w-20 rounded-full bg-white/30"
+                    />
+                    <Image
+                      src={skin.wordmark || skin.logoLockup}
+                      alt={skin.name}
+                      width={140}
+                      height={36}
+                      className="skin-blend relative z-[1] h-8 w-auto object-contain object-left"
+                    />
+                    <span className="relative z-[1] mt-2 block text-[11px] font-medium text-[var(--fg)]/70">
+                      El bienestar de un niño se crea en equipo
+                    </span>
+                  </span>
+                ) : null}
+                <span className="flex flex-col gap-3 p-4">
+                  <span className="flex items-center gap-3">
+                    {!isTribuu && (
+                      <span className="neu-pressed-sm flex h-12 w-12 items-center justify-center overflow-hidden !bg-white p-1.5">
+                        <Image
+                          src={skin.logoMark}
+                          alt=""
+                          width={40}
+                          height={40}
+                          className="h-full w-full object-contain"
+                        />
+                      </span>
+                    )}
+                    <span>
+                      <span className="block font-bold">{skin.name}</span>
+                      <span className="block text-xs font-semibold tracking-wide text-muted">
+                        {skin.tagline}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="block text-xs leading-5 text-muted">{skin.description}</span>
+                  {selected && (
+                    <span className="text-xs font-bold text-accent">Activo</span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {savingSkin && (
+          <p className="flex items-center gap-2 text-xs text-muted">
+            <NeuSpinner className="h-3.5 w-3.5" /> Aplicando skin…
+          </p>
+        )}
+        {skinMessage && (
+          <p
+            className={cn(
+              "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium",
+              skinMessage.kind === "ok" ? "bg-teal-soft text-teal" : "bg-danger/10 text-danger",
+            )}
+          >
+            {skinMessage.kind === "ok" ? (
+              <IconCheck width={16} height={16} />
+            ) : (
+              <IconAlert width={16} height={16} />
+            )}
+            {skinMessage.text}
+          </p>
+        )}
+      </NeuCard>
 
       {message && (
         <p
@@ -287,6 +501,111 @@ export function SettingsForm({
           </form>
         </NeuCard>
       )}
+
+      {/* Instagram / Meta */}
+      <NeuCard className="flex flex-col gap-4">
+        <h2 className="flex items-center gap-2 text-sm font-bold">
+          <IconChat className="text-accent" /> Instagram (Meta) — Inbox
+        </h2>
+        <p className="text-sm text-muted">
+          Buffer no cubre respuestas a comentarios ni DMs. Conecta la API de Instagram
+          Professional para el Inbox, webhooks y auto-reply con IA.
+        </p>
+        {metaOk ? (
+          <p className="rounded-xl bg-teal-soft px-3 py-2 text-sm font-medium text-teal">
+            Conectado{metaUser ? ` · @${metaUser}` : ""}. Gestiona respuestas en{" "}
+            <a href="/inbox" className="underline underline-offset-2">
+              Inbox
+            </a>
+            .
+          </p>
+        ) : (
+          <p className="rounded-xl bg-warning/10 px-3 py-2 text-sm text-warning">
+            Aún no hay token de Meta configurado.
+          </p>
+        )}
+        <form onSubmit={(e) => void saveMeta(e)} className="flex flex-col gap-3">
+          <NeuInput
+            type="password"
+            autoComplete="off"
+            label="Access token"
+            placeholder="Instagram User o Page access token"
+            icon={<IconKey width={16} height={16} />}
+            value={metaToken}
+            onChange={(e) => setMetaToken(e.target.value)}
+          />
+          <NeuInput
+            label="Instagram User ID (IG_ID)"
+            placeholder="Ej. 17841…"
+            value={metaIgUserId}
+            onChange={(e) => setMetaIgUserId(e.target.value)}
+          />
+          <NeuSelect
+            label="Graph host"
+            value={metaHost}
+            onChange={(e) => setMetaHost(e.target.value as MetaConnection["graphHost"])}
+          >
+            <option value="graph.instagram.com">graph.instagram.com (Instagram Login)</option>
+            <option value="graph.facebook.com">graph.facebook.com (Facebook Login)</option>
+          </NeuSelect>
+          <NeuButton
+            type="submit"
+            variant="primary"
+            loading={savingMeta}
+            disabled={!metaToken.trim() || !metaIgUserId.trim()}
+            className="self-start"
+          >
+            {savingMeta ? "Probando…" : "Guardar y probar"}
+          </NeuButton>
+          {metaMessage && (
+            <p
+              className={cn(
+                "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium",
+                metaMessage.kind === "ok" ? "bg-teal-soft text-teal" : "bg-danger/10 text-danger",
+              )}
+            >
+              {metaMessage.kind === "ok" ? (
+                <IconCheck width={16} height={16} />
+              ) : (
+                <IconAlert width={16} height={16} />
+              )}
+              {metaMessage.text}
+            </p>
+          )}
+        </form>
+        <ul className="flex flex-col gap-2 text-sm text-muted">
+          <li className="flex items-start gap-2">
+            <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            Permisos mínimos: comentarios (
+            <code className="text-foreground">instagram_business_manage_comments</code>) y
+            mensajes (
+            <code className="text-foreground">instagram_business_manage_messages</code>), más
+            basic.
+          </li>
+          <li className="flex items-start gap-2">
+            <IconStack className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            En Meta Developers → Webhooks, suscribe{" "}
+            <code className="text-foreground">comments</code> y{" "}
+            <code className="text-foreground">messages</code>
+            {metaWebhookUrl ? (
+              <>
+                {" "}
+                a <code className="break-all text-foreground">{metaWebhookUrl}</code>
+              </>
+            ) : (
+              <> (define NEXT_PUBLIC_SITE_URL para ver la URL del webhook)</>
+            )}
+            .
+          </li>
+          <li className="flex items-start gap-2">
+            <IconKey className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            También puedes usar <code className="text-foreground">META_ACCESS_TOKEN</code>,{" "}
+            <code className="text-foreground">META_IG_USER_ID</code> y{" "}
+            <code className="text-foreground">META_WEBHOOK_VERIFY_TOKEN</code> en{" "}
+            <code className="text-foreground">.env.local</code>.
+          </li>
+        </ul>
+      </NeuCard>
 
       {/* Image model */}
       <NeuCard className="flex flex-col gap-4">
@@ -483,15 +802,23 @@ export function SettingsForm({
           </li>
           <li className="flex items-start gap-2">
             <IconStack className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-            La respuesta del asistente siempre se revisa antes de enviar: nada se publica ni se
-            responde de forma automática.
+            En Inbox puedes generar borradores o activar auto-reply (comentarios/DMs) con el
+            branding de arriba.
           </li>
         </ul>
       </NeuCard>
 
       <div className="flex flex-col items-center gap-2 py-4 opacity-70">
-        <img src="/brand/logo-lockup.png" alt="Niños de la Luz Venezuela" className="h-10 w-auto" />
-        <p className="text-xs text-muted">Hecho para el equipo de comunicaciones de Niños de la Luz</p>
+        <Image
+          src={skins.find((s) => s.id === activeSkin)?.logoLockup ?? "/brand/ninos-de-la-luz/logo-lockup.png"}
+          alt={skins.find((s) => s.id === activeSkin)?.name ?? "Marca"}
+          width={160}
+          height={40}
+          className="h-10 w-auto object-contain"
+        />
+        <p className="text-xs text-muted">
+          Panel de comunicaciones · {skins.find((s) => s.id === activeSkin)?.name}
+        </p>
       </div>
     </div>
   );

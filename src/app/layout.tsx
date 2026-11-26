@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Josefin_Sans, Fredoka } from "next/font/google";
+import { getActiveSkin } from "@/lib/skins";
 import "./globals.css";
 
 const josefinSans = Josefin_Sans({
@@ -13,19 +14,24 @@ const fredoka = Fredoka({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Niños de la Luz Venezuela",
-    template: "%s · Niños de la Luz",
-  },
-  description:
-    "Panel de comunicaciones de Niños de la Luz Venezuela: agenda publicaciones, genera imágenes con IA y monitorea KPIs de redes sociales.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const skin = await getActiveSkin();
+  return {
+    title: {
+      default: skin.name,
+      template: `%s · ${skin.name}`,
+    },
+    description: skin.description,
+  };
+}
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const skin = await getActiveSkin();
+
   return (
     <html
       lang="es"
+      data-skin={skin.id}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${josefinSans.variable} ${fredoka.variable} h-full antialiased`}

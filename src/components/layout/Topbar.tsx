@@ -5,10 +5,10 @@ import { usePathname } from "next/navigation";
 import {
   IconBell,
   IconCalendar,
+  IconChat,
   IconDashboard,
   IconPosts,
   IconChart,
-  IconClock,
   IconSettings,
 } from "@/components/icons";
 import { cn } from "@/lib/format";
@@ -17,9 +17,9 @@ import Link from "next/link";
 const NAV = [
   { href: "/dashboard", label: "Panel", icon: IconDashboard },
   { href: "/posts", label: "Posts", icon: IconPosts },
+  { href: "/inbox", label: "Inbox", icon: IconChat },
   { href: "/calendar", label: "Calendario", icon: IconCalendar },
   { href: "/insights", label: "KPIs", icon: IconChart },
-  { href: "/schedule", label: "Horarios", icon: IconClock },
   { href: "/settings", label: "Ajustes", icon: IconSettings },
 ];
 
@@ -49,7 +49,13 @@ export function MobileNav() {
   );
 }
 
-export function Topbar() {
+export function Topbar({
+  skinId,
+  slogan,
+}: {
+  skinId?: string;
+  slogan?: string;
+} = {}) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -57,27 +63,68 @@ export function Topbar() {
     return () => clearInterval(t);
   }, []);
 
+  const isTribuu = skinId === "tribuu";
+
   return (
-    <header className="neu-raised flex items-center justify-between px-5 py-4">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted">
-          Panel de control
+    <header
+      className={cn(
+        "neu-raised relative flex items-center justify-between overflow-hidden px-5 py-4",
+        isTribuu && "bg-[color-mix(in_srgb,var(--warning)_18%,var(--surface))]",
+      )}
+    >
+      {isTribuu && (
+        <>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[var(--accent)]"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-[var(--warning)]/40"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -bottom-12 left-1/3 h-24 w-24 rounded-full bg-[var(--accent)]/10"
+          />
+        </>
+      )}
+
+      <div className="relative z-[1] min-w-0 pr-4">
+        <p
+          className={cn(
+            "text-xs font-semibold uppercase tracking-widest",
+            isTribuu ? "text-[var(--fg)]/55" : "text-muted",
+          )}
+        >
+          {isTribuu ? "Panel Tribuu" : "Panel de control"}
         </p>
-        <p className="text-sm font-medium">
+        <p className="truncate text-sm font-semibold text-[var(--fg)] sm:text-base">
           {now
-            ? new Intl.DateTimeFormat("es-ES", {
-                dateStyle: "full",
-                timeStyle: "short",
+            ? new Intl.DateTimeFormat("es-CO", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
               }).format(now)
             : "…"}
         </p>
+        {isTribuu && slogan && (
+          <p className="mt-0.5 truncate text-xs text-[var(--fg)]/60 sm:text-[13px]">
+            {slogan}
+          </p>
+        )}
       </div>
+
       <button
         aria-label="Notificaciones"
-        className="neu-pressed-sm relative flex h-11 w-11 items-center justify-center text-muted transition-colors hover:text-foreground"
+        className={cn(
+          "neu-pressed-sm relative z-[1] flex h-11 w-11 shrink-0 items-center justify-center transition-colors",
+          isTribuu
+            ? "bg-white text-[var(--accent)] hover:text-[var(--fg)]"
+            : "text-muted hover:text-foreground",
+        )}
       >
         <IconBell />
-        <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-danger text-[9px] font-bold text-white">
+        <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--accent)] text-[9px] font-bold text-white">
           0
         </span>
       </button>

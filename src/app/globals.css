@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Aminute";
+  src:
+    url("/fonts/aminute/Aminute.woff2") format("woff2"),
+    url("/fonts/aminute/Aminute.woff") format("woff");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #f4f3f0;
   --bg-soft: #e8eeea;
@@ -31,6 +41,47 @@
   --teal-soft: #3a4640;
   --danger: #e38a86;
   --warning: #f0cc82;
+}
+
+/* ---------- Skins (tokens oficiales) ---------- */
+
+html[data-skin="ninos-de-la-luz"] {
+  --bg: #f4f3f0;
+  --bg-soft: #e8eeea;
+  --fg: #2f363f;
+  --muted: #7a858c;
+  --surface: #f4f3f0;
+  --shadow-light: #ffffff;
+  --shadow-dark: #d9d5c9;
+  --accent: #c99a3b;
+  --accent-soft: #f3e3be;
+  --teal: #657870;
+  --teal-soft: #d8e0db;
+  --danger: #d9534f;
+  --warning: #eabb5e;
+}
+
+html[data-skin="tribuu"] {
+  --bg: #f7f5f2;
+  --bg-soft: #ece8e3;
+  --fg: #383638;
+  --muted: #7a7775;
+  --surface: #f7f5f2;
+  --shadow-light: #ffffff;
+  --shadow-dark: #e5e2de;
+  --accent: #ff665a;
+  --accent-soft: #fff1ef;
+  --teal: #02bb59;
+  --teal-soft: #e6f8ee;
+  --danger: #d64541;
+  --warning: #ffce00;
+  --font-sans: "Aminute", var(--font-josefin-sans);
+  --font-script: "Aminute", var(--font-fredoka);
+}
+
+/* Assets Tribuu con fondo negro → el negro se vuelve transparente */
+.skin-blend {
+  mix-blend-mode: screen;
 }
 
 @theme inline {
@@ -81,6 +132,19 @@ body {
   color: var(--fg);
   font-family: var(--font-sans), system-ui, sans-serif;
   min-height: 100vh;
+}
+
+html[data-skin="tribuu"] body {
+  background:
+    radial-gradient(900px 480px at 90% -5%, color-mix(in srgb, var(--warning) 35%, transparent) 0%, transparent 55%),
+    radial-gradient(700px 420px at -5% 100%, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 50%),
+    radial-gradient(600px 360px at 50% 110%, color-mix(in srgb, var(--teal) 14%, transparent) 0%, transparent 45%),
+    var(--bg);
+  font-family: "Aminute", var(--font-josefin-sans), system-ui, sans-serif;
+}
+
+html[data-skin="tribuu"] h1 {
+  font-family: "Aminute", var(--font-fredoka), sans-serif;
 }
 
 ::selection {
@@ -203,6 +267,21 @@ body {
       inset -4px -4px 9px rgba(255, 255, 255, 0.2);
   }
 
+  html[data-skin="tribuu"] .neu-btn--primary {
+    color: #fff;
+    background: linear-gradient(180deg, #ff7a70, var(--accent));
+    box-shadow:
+      5px 5px 11px var(--shadow-dark),
+      -5px -5px 11px var(--shadow-light),
+      0 4px 12px color-mix(in srgb, var(--accent) 28%, transparent),
+      inset 1px 1px 2px rgba(255, 255, 255, 0.35);
+  }
+  html[data-skin="tribuu"] .neu-btn--primary:active {
+    box-shadow:
+      inset 4px 4px 9px rgba(160, 40, 30, 0.28),
+      inset -4px -4px 9px rgba(255, 255, 255, 0.15);
+  }
+
   .neu-btn--teal {
     color: #062b20;
     background: linear-gradient(145deg, var(--teal), color-mix(in srgb, var(--teal) 82%, #000));
@@ -210,6 +289,10 @@ body {
       5px 5px 11px var(--shadow-dark),
       -5px -5px 11px var(--shadow-light),
       inset 1px 1px 2px rgba(255, 255, 255, 0.4);
+  }
+
+  html[data-skin="tribuu"] .neu-btn--teal {
+    color: #fff;
   }
 
   .neu-btn--danger {
