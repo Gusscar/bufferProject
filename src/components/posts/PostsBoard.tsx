@@ -10,6 +10,7 @@ import { NeuSelect } from "@/components/neu/NeuSelect";
 import { StatusBadge } from "@/components/neu/NeuBadge";
 import { NeuModal } from "@/components/neu/NeuModal";
 import { PostComposer } from "@/components/posts/PostComposer";
+import { PostMetricsBar } from "@/components/posts/PostMetricsBar";
 import {
   IconAlert,
   IconEdit,
@@ -282,6 +283,12 @@ export function PostsBoard({
                     <span className="font-medium text-danger">{post.error.message}</span>
                   )}
                 </div>
+                {post.status === "sent" && (
+                  <PostMetricsBar
+                    metrics={post.metrics}
+                    metricsUpdatedAt={post.metricsUpdatedAt}
+                  />
+                )}
               </div>
 
               <StatusBadge status={post.status} />

@@ -2,7 +2,7 @@ import { list, put } from "@vercel/blob";
 import { getStore } from "@/lib/store";
 import type { BrandProfile } from "@/types";
 
-export type SkinId = "ninos-de-la-luz" | "tribuu";
+export type SkinId = "ninos-de-la-luz" | "tribuu" | "ecloud";
 
 export interface SkinTokens {
   bg: string;
@@ -32,6 +32,8 @@ export interface SkinDecor {
   curveLine?: string;
   kidPointing?: string;
   bulb?: string;
+  mark?: string;
+  atmosphere?: string;
 }
 
 export interface SkinDefinition {
@@ -59,11 +61,12 @@ export const SKINS: Record<SkinId, SkinDefinition> = {
     logoLockup: "/brand/ninos-de-la-luz/logo-lockup.png",
     brandDefaults: {
       name: "Niños de la Luz Venezuela",
-      mission: "",
-      tone: "",
-      audience: "",
-      visualStyle: "",
-      hashtags: "",
+      mission: "Acompañar a niñas, niños y familias con luz, dignidad y esperanza.",
+      tone: "Cálido, esperanzador y cercano. Sin paternalismo.",
+      audience: "Donantes, voluntarios y familias en Venezuela y la diáspora.",
+      visualStyle: "Oro suave, verde salvia, fotografías humanas y neumorfismo cálido.",
+      hashtags: "#NiñosDeLaLuz #Venezuela #Solidaridad",
+      cta: "¿Nos ayudas a seguir iluminando vidas? Comparte o escribe en comentarios.",
     },
     tokens: {
       bg: "#f4f3f0",
@@ -114,6 +117,7 @@ export const SKINS: Record<SkinId, SkinDefinition> = {
       visualStyle:
         "Colores vivos (amarillo Tribuu, coral CTA, verde), fotografía de familia y productos infantiles, tipografía redondeada y amigable.",
       hashtags: "#Tribuu #FamiliaTribuu #Crianza",
+      cta: "Descubre más en Tribuu y únete a la comunidad de familias.",
     },
     tokens: {
       bg: "#f7f5f2",
@@ -132,6 +136,49 @@ export const SKINS: Record<SkinId, SkinDefinition> = {
       radius: "22px",
     },
   },
+  ecloud: {
+    id: "ecloud",
+    name: "eCloud4",
+    tagline: "Fintech",
+    slogan: "Banca digital en la nube",
+    description:
+      "Skin eCloud4: azul cobalto, cian y menta con isotype y atmósfera del BO.",
+    logoMark: "/brand/ecloud/logo-mark.png",
+    logoLockup: "/brand/ecloud/logo-lockup.png",
+    wordmark: "/brand/ecloud/wordmark.png",
+    hero: "/brand/ecloud/hero.png",
+    decor: {
+      mark: "/brand/ecloud/decor/mark.png",
+      atmosphere: "/brand/ecloud/decor/atmosphere.png",
+    },
+    brandDefaults: {
+      name: "eCloud4",
+      mission:
+        "Plataforma fintech en la nube: pagos, banca y servicios digitales para empresas y usuarios.",
+      tone: "Claro, confiable y moderno. Técnico cuando hace falta, sin jerga innecesaria.",
+      audience: "Equipos de producto, operaciones y merchants que usan eCloud4.",
+      visualStyle:
+        "Gradientes azul–cian–menta, tipografía geométrica, fondos claros y acentos de nube.",
+      hashtags: "#eCloud4 #Fintech #CloudBanking",
+      cta: "Conoce eCloud4 y lleva tu operación financiera a la nube.",
+    },
+    tokens: {
+      bg: "#f3f6fb",
+      bgSoft: "#e7eef8",
+      fg: "#131721",
+      muted: "#6b7a90",
+      surface: "#f3f6fb",
+      shadowLight: "#ffffff",
+      shadowDark: "#d4dce8",
+      accent: "#1878c6",
+      accentSoft: "#d6edff",
+      teal: "#14b8a6",
+      tealSoft: "#dff8f4",
+      danger: "#f44336",
+      warning: "#22d3ee",
+      radius: "20px",
+    },
+  },
 };
 
 export const DEFAULT_SKIN_ID: SkinId = "ninos-de-la-luz";
@@ -143,7 +190,7 @@ function blobConfigured(): boolean {
 }
 
 function isSkinId(value: unknown): value is SkinId {
-  return value === "ninos-de-la-luz" || value === "tribuu";
+  return value === "ninos-de-la-luz" || value === "tribuu" || value === "ecloud";
 }
 
 export function listSkins(): SkinDefinition[] {

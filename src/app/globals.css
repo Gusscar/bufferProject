@@ -79,7 +79,24 @@ html[data-skin="tribuu"] {
   --font-script: "Aminute", var(--font-fredoka);
 }
 
-/* Assets Tribuu con fondo negro → el negro se vuelve transparente */
+html[data-skin="ecloud"] {
+  --bg: #f3f6fb;
+  --bg-soft: #e7eef8;
+  --fg: #131721;
+  --muted: #6b7a90;
+  --surface: #f3f6fb;
+  --shadow-light: #ffffff;
+  --shadow-dark: #d4dce8;
+  --accent: #1878c6;
+  --accent-soft: #d6edff;
+  --teal: #14b8a6;
+  --teal-soft: #dff8f4;
+  --danger: #f44336;
+  --warning: #22d3ee;
+  --radius: 20px;
+}
+
+/* Assets Tribuu/eCloud con fondo negro → el negro se vuelve transparente */
 .skin-blend {
   mix-blend-mode: screen;
 }
@@ -145,6 +162,14 @@ html[data-skin="tribuu"] body {
 
 html[data-skin="tribuu"] h1 {
   font-family: "Aminute", var(--font-fredoka), sans-serif;
+}
+
+html[data-skin="ecloud"] body {
+  background:
+    radial-gradient(1000px 520px at 92% -8%, color-mix(in srgb, var(--accent-soft) 90%, transparent) 0%, transparent 55%),
+    radial-gradient(720px 440px at -8% 105%, color-mix(in srgb, var(--warning) 28%, transparent) 0%, transparent 50%),
+    radial-gradient(640px 380px at 48% 112%, color-mix(in srgb, var(--teal) 16%, transparent) 0%, transparent 45%),
+    var(--bg);
 }
 
 ::selection {
@@ -292,6 +317,25 @@ html[data-skin="tribuu"] h1 {
   }
 
   html[data-skin="tribuu"] .neu-btn--teal {
+    color: #fff;
+  }
+
+  html[data-skin="ecloud"] .neu-btn--primary {
+    color: #fff;
+    background: linear-gradient(180deg, #2f95e0, var(--accent));
+    box-shadow:
+      5px 5px 11px var(--shadow-dark),
+      -5px -5px 11px var(--shadow-light),
+      0 4px 12px color-mix(in srgb, var(--accent) 28%, transparent),
+      inset 1px 1px 2px rgba(255, 255, 255, 0.35);
+  }
+  html[data-skin="ecloud"] .neu-btn--primary:active {
+    box-shadow:
+      inset 4px 4px 9px rgba(20, 70, 120, 0.28),
+      inset -4px -4px 9px rgba(255, 255, 255, 0.15);
+  }
+
+  html[data-skin="ecloud"] .neu-btn--teal {
     color: #fff;
   }
 

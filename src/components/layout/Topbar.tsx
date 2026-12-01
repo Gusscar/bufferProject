@@ -10,6 +10,7 @@ import {
   IconPosts,
   IconChart,
   IconSettings,
+  IconSparkles,
 } from "@/components/icons";
 import { cn } from "@/lib/format";
 import Link from "next/link";
@@ -18,6 +19,7 @@ const NAV = [
   { href: "/dashboard", label: "Panel", icon: IconDashboard },
   { href: "/posts", label: "Posts", icon: IconPosts },
   { href: "/inbox", label: "Inbox", icon: IconChat },
+  { href: "/automations", label: "Auto", icon: IconSparkles },
   { href: "/calendar", label: "Calendario", icon: IconCalendar },
   { href: "/insights", label: "KPIs", icon: IconChart },
   { href: "/settings", label: "Ajustes", icon: IconSettings },
@@ -64,12 +66,15 @@ export function Topbar({
   }, []);
 
   const isTribuu = skinId === "tribuu";
+  const isEcloud = skinId === "ecloud";
+  const branded = isTribuu || isEcloud;
 
   return (
     <header
       className={cn(
         "neu-raised relative flex items-center justify-between overflow-hidden px-5 py-4",
         isTribuu && "bg-[color-mix(in_srgb,var(--warning)_18%,var(--surface))]",
+        isEcloud && "bg-[color-mix(in_srgb,var(--accent-soft)_55%,var(--surface))]",
       )}
     >
       {isTribuu && (
@@ -88,15 +93,31 @@ export function Topbar({
           />
         </>
       )}
+      {isEcloud && (
+        <>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,var(--accent),var(--warning),var(--teal))]"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-[var(--warning)]/25"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -bottom-14 left-1/4 h-28 w-28 rounded-full bg-[var(--accent)]/12"
+          />
+        </>
+      )}
 
       <div className="relative z-[1] min-w-0 pr-4">
         <p
           className={cn(
             "text-xs font-semibold uppercase tracking-widest",
-            isTribuu ? "text-[var(--fg)]/55" : "text-muted",
+            branded ? "text-[var(--fg)]/55" : "text-muted",
           )}
         >
-          {isTribuu ? "Panel Tribuu" : "Panel de control"}
+          {isTribuu ? "Panel Tribuu" : isEcloud ? "Panel eCloud4" : "Panel de control"}
         </p>
         <p className="truncate text-sm font-semibold text-[var(--fg)] sm:text-base">
           {now
@@ -107,7 +128,7 @@ export function Topbar({
               }).format(now)
             : "…"}
         </p>
-        {isTribuu && slogan && (
+        {branded && slogan && (
           <p className="mt-0.5 truncate text-xs text-[var(--fg)]/60 sm:text-[13px]">
             {slogan}
           </p>
@@ -118,7 +139,7 @@ export function Topbar({
         aria-label="Notificaciones"
         className={cn(
           "neu-pressed-sm relative z-[1] flex h-11 w-11 shrink-0 items-center justify-center transition-colors",
-          isTribuu
+          branded
             ? "bg-white text-[var(--accent)] hover:text-[var(--fg)]"
             : "text-muted hover:text-foreground",
         )}

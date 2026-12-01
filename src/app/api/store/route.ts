@@ -94,7 +94,11 @@ export async function POST(request: Request) {
     }
 
     case "setSkin": {
-      if (body.skinId !== "ninos-de-la-luz" && body.skinId !== "tribuu") {
+      if (
+        body.skinId !== "ninos-de-la-luz" &&
+        body.skinId !== "tribuu" &&
+        body.skinId !== "ecloud"
+      ) {
         return NextResponse.json({ error: "Skin no válido." }, { status: 400 });
       }
       const skin = await setActiveSkinId(body.skinId);

@@ -20,6 +20,7 @@ import {
   IconSparkles,
   IconStack,
 } from "@/components/icons";
+import { normalizeBrand } from "@/lib/brandRules";
 import type { Account, BrandProfile, Channel, MetaConnection, SkinId } from "@/types";
 import { SetupForm } from "@/components/SetupForm";
 
@@ -71,7 +72,7 @@ export function SettingsForm({
   const [activeLlmModel, setActiveLlmModel] = useState(llmModel || "openai");
   const [savingLlmModel, setSavingLlmModel] = useState(false);
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
-  const [brandForm, setBrandForm] = useState<BrandProfile>(brand);
+  const [brandForm, setBrandForm] = useState<BrandProfile>(() => normalizeBrand(brand));
   const [savingBrand, setSavingBrand] = useState(false);
   const [brandMessage, setBrandMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [metaToken, setMetaToken] = useState("");
@@ -223,7 +224,7 @@ export function SettingsForm({
       };
       if (!res.ok) throw new Error(json.error ?? "No se pudo cambiar el skin.");
       setActiveSkin(next);
-      if (json.brand) setBrandForm(json.brand);
+      if (json.brand) setBrandForm(normalizeBrand(json.brand));
       document.documentElement.setAttribute("data-skin", next);
       setSkinMessage({
         kind: "ok",
@@ -310,13 +311,15 @@ export function SettingsForm({
           <IconStack className="text-accent" /> Skin de marca
         </h2>
         <p className="text-sm text-muted">
-          Cambia colores, logos y branding del panel. El skin actual de Niños de la Luz
-          queda guardado; Tribuu usa la paleta oficial (amarillo, coral y verde).
+          Cambia colores, logos y branding del panel. Niños de la Luz, Tribuu (amarillo/coral)
+          y eCloud4 (azul/cian/menta).
         </p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {skins.map((skin) => {
             const selected = activeSkin === skin.id;
             const isTribuu = skin.id === "tribuu";
+            const isEcloud = skin.id === "ecloud";
+            const brandedPreview = isTribuu || isEcloud;
             return (
               <button
                 key={skin.id}
@@ -346,9 +349,27 @@ export function SettingsForm({
                     </span>
                   </span>
                 ) : null}
+                {isEcloud ? (
+                  <span className="relative block overflow-hidden bg-[linear-gradient(135deg,#0f4f8a_0%,#1878c6_55%,#14b8a6_100%)] px-4 py-5">
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute -right-4 -top-6 h-20 w-20 rounded-full bg-white/20"
+                    />
+                    <Image
+                      src={skin.wordmark || skin.logoLockup}
+                      alt={skin.name}
+                      width={150}
+                      height={36}
+                      className="skin-blend relative z-[1] h-8 w-auto object-contain object-left"
+                    />
+                    <span className="relative z-[1] mt-2 block text-[11px] font-medium text-white/75">
+                      Banca digital en la nube
+                    </span>
+                  </span>
+                ) : null}
                 <span className="flex flex-col gap-3 p-4">
                   <span className="flex items-center gap-3">
-                    {!isTribuu && (
+                    {!brandedPreview && (
                       <span className="neu-pressed-sm flex h-12 w-12 items-center justify-center overflow-hidden !bg-white p-1.5">
                         <Image
                           src={skin.logoMark}
@@ -742,6 +763,12 @@ export function SettingsForm({
             placeholder="#NiñosDeLaLuz #Venezuela"
             value={brandForm.hashtags}
             onChange={(e) => setBrandForm({ ...brandForm, hashtags: e.target.value })}
+          />
+          <NeuTextarea
+            label="CTA de marca (opcional)"
+            placeholder="Ej. ¿Nos ayudas a seguir? Comparte o comenta."
+            value={brandForm.cta ?? ""}
+            onChange={(e) => setBrandForm({ ...brandForm, cta: e.target.value })}
           />
           {brandMessage && (
             <p

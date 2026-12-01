@@ -6,9 +6,9 @@ import { getActiveSkin } from "@/lib/skins";
 export async function SetupGate() {
   const skin = await getActiveSkin();
   const hero =
-    skin.id === "tribuu"
-      ? skin.hero || skin.decor?.family || "/brand/tribuu/hero.webp"
-      : "/illustrations/hug.webp";
+    skin.hero ||
+    (skin.id === "tribuu" ? skin.decor?.family || "/brand/tribuu/hero.webp" : null) ||
+    "/illustrations/hug.webp";
 
   return (
     <div className="flex min-h-[70vh] items-center justify-center">

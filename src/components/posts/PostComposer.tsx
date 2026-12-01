@@ -7,11 +7,18 @@ import { NeuSelect } from "@/components/neu/NeuSelect";
 import { NeuTextarea } from "@/components/neu/NeuTextarea";
 import { NeuCard } from "@/components/neu/NeuCard";
 import { IMAGE_SIZES } from "@/lib/pollinations";
+import {
+  appendCta,
+  appendHashtags,
+  brandTextContext,
+  normalizeBrand,
+} from "@/lib/brandRules";
 import { cn, SERVICE_LABEL } from "@/lib/format";
 import { ChannelAvatar } from "@/components/ChannelAvatar";
 import {
   IconAlert,
   IconCheck,
+  IconClock,
   IconEdit,
   IconImage,
   IconLink,
@@ -21,16 +28,6 @@ import {
 } from "@/components/icons";
 import type { BrandProfile, Channel } from "@/types";
 import type { ComposerInit } from "@/components/posts/PostsBoard";
-
-function brandTextContext(brand: BrandProfile): string {
-  const lines: string[] = [`Escribes en nombre de "${brand.name || "la fundación"}".`];
-  if (brand.mission.trim()) lines.push(`Misión: ${brand.mission.trim()}`);
-  if (brand.tone.trim()) lines.push(`Tono de voz: ${brand.tone.trim()}`);
-  if (brand.audience.trim()) lines.push(`Público objetivo: ${brand.audience.trim()}`);
-  if (brand.hashtags.trim()) lines.push(`Hashtags de marca disponibles (úsalos solo si encajan): ${brand.hashtags.trim()}`);
-  lines.push("Mantén coherencia con esta identidad de marca en el texto generado.");
-  return lines.join("\n");
-}
 
 function ModeToggle<T extends string>({
   options,
@@ -131,13 +128,17 @@ export function PostComposer({
   const [ok, setOk] = useState<string | null>(null);
   const [brand, setBrand] = useState<BrandProfile | null>(null);
   const [brandingEnabled, setBrandingEnabled] = useState(true);
+  const [variants, setVariants] = useState<string[]>([]);
+  const [wantVariants, setWantVariants] = useState(true);
+  const [suggestingTime, setSuggestingTime] = useState(false);
+  const [bestTimeHint, setBestTimeHint] = useState<string | null>(null);
   const counterRef = useRef(0);
 
   useEffect(() => {
     fetch("/api/store")
       .then((res) => res.json())
       .then((json) => {
-        if (json?.brand) setBrand(json.brand);
+        if (json?.brand) setBrand(normalizeBrand(json.brand));
       })
       .catch(() => {
         /* el switch simplemente queda sin efecto si no hay branding configurado */
@@ -145,7 +146,13 @@ export function PostComposer({
   }, []);
 
   const hasBrandContext = Boolean(
-    brand && (brand.mission || brand.tone || brand.audience || brand.visualStyle || brand.hashtags),
+    brand &&
+      (brand.mission ||
+        brand.tone ||
+        brand.audience ||
+        brand.visualStyle ||
+        brand.hashtags ||
+        brand.cta),
   );
 
   const selectedChannels = useMemo(
@@ -243,6 +250,7 @@ export function PostComposer({
     }
     setGeneratingText(true);
     setError(null);
+    setVariants([]);
     try {
       const baseSystem =
         "Eres un copywriter experto en redes sociales. Redacta la publicación completa solicitada por el usuario en español, con un tono cercano y profesional. No añadas hashtags repetidos ni emojis en exceso, no uses comillas, y devuelve únicamente el texto de la publicación.";
@@ -259,17 +267,70 @@ export function PostComposer({
               : "genérica"
           }. Máximo ${charLimit} caracteres (límite del canal más corto).`,
           maxChars: charLimit,
+          ...(wantVariants ? { variants: 3 } : {}),
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "No se pudo generar el texto.");
-      setText(json.text.slice(0, charLimit));
+      if (Array.isArray(json.variants) && json.variants.length > 1) {
+        setVariants(json.variants.map((v: string) => String(v).slice(0, charLimit)));
+        setText(String(json.variants[0]).slice(0, charLimit));
+        setOk("3 variantes listas. Elige una o edítala.");
+      } else {
+        setText(String(json.text).slice(0, charLimit));
+        setOk("Texto generado con IA. Revísalo y edítalo si lo necesitas.");
+      }
       setTextMode("manual");
-      setOk("Texto generado con IA. Revísalo y edítalo si lo necesitas.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error generando el texto.");
     } finally {
       setGeneratingText(false);
+    }
+  }
+
+  async function suggestBestTime() {
+    if (!channelIds.length) {
+      setError("Selecciona un canal para sugerir horario.");
+      return;
+    }
+    setSuggestingTime(true);
+    setError(null);
+    try {
+      const accountRes = await fetch("/api/buffer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "getAccount" }),
+      });
+      const accountJson = await accountRes.json();
+      if (!accountRes.ok) throw new Error(accountJson.error ?? "No se pudo leer la cuenta.");
+      const organizationId = accountJson.account?.organizations?.[0]?.id;
+      if (!organizationId) throw new Error("Sin organización Buffer.");
+      const res = await fetch("/api/automations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "bestSlots",
+          organizationId,
+          channelIds,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "No se pudo calcular el horario.");
+      if (json.suggestedLocal) {
+        setDueAt(json.suggestedLocal);
+        setMode("customScheduled");
+        const top = json.slots?.[0];
+        setBestTimeHint(
+          top
+            ? `Slot top: ${top.day} ${String(top.hour).padStart(2, "0")}:00 (n=${top.sampleSize})`
+            : "Horario sugerido aplicado.",
+        );
+        setOk("Fecha/hora rellenada con el mejor slot histórico.");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Error sugiriendo horario.");
+    } finally {
+      setSuggestingTime(false);
     }
   }
 
@@ -535,15 +596,32 @@ export function PostComposer({
         </NeuSelect>
       )}
 
-      {mode === "customScheduled" && (
-        <NeuInput
-          type="datetime-local"
-          label="Fecha y hora de publicación"
-          value={dueAt}
-          onChange={(e) => setDueAt(e.target.value)}
-          className="sm:max-w-xs"
-        />
-      )}
+      <div className="flex flex-wrap items-end gap-3">
+        {mode === "customScheduled" && (
+          <NeuInput
+            type="datetime-local"
+            label="Fecha y hora de publicación"
+            value={dueAt}
+            onChange={(e) => setDueAt(e.target.value)}
+            className="sm:max-w-xs"
+          />
+        )}
+        <NeuButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={suggestingTime}
+          onClick={() => void suggestBestTime()}
+        >
+          {suggestingTime ? (
+            <NeuSpinner className="h-4 w-4" />
+          ) : (
+            <IconClock className="h-4 w-4" />
+          )}
+          Mejor horario
+        </NeuButton>
+        {bestTimeHint && <span className="text-xs text-muted">{bestTimeHint}</span>}
+      </div>
 
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -561,13 +639,62 @@ export function PostComposer({
         </div>
 
         {textMode === "manual" ? (
-          <NeuTextarea
-            placeholder="Escribe el contenido…"
-            value={text}
-            max={charLimit}
-            count={text.length}
-            onChange={(e) => setText(e.target.value)}
-          />
+          <>
+            <NeuTextarea
+              placeholder="Escribe el contenido…"
+              value={text}
+              max={charLimit}
+              count={text.length}
+              onChange={(e) => setText(e.target.value)}
+            />
+            {variants.length > 1 && (
+              <div className="flex flex-col gap-2">
+                <p className="text-xs font-semibold text-muted">Variantes generadas</p>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {variants.map((v, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setText(v.slice(0, charLimit))}
+                      className={cn(
+                        "neu-raised-sm p-3 text-left text-xs leading-5",
+                        text === v ? "ring-2 ring-accent" : "text-muted hover:text-foreground",
+                      )}
+                    >
+                      <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-accent">
+                        Opción {i + 1}
+                      </span>
+                      <span className="line-clamp-5">{v}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {brand && (brand.hashtags || brand.cta) && (
+              <div className="flex flex-wrap gap-2">
+                {brand.hashtags.trim() && (
+                  <NeuButton
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => setText(appendHashtags(text, brand, charLimit))}
+                  >
+                    + Hashtags
+                  </NeuButton>
+                )}
+                {brand.cta.trim() && (
+                  <NeuButton
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => setText(appendCta(text, brand, charLimit))}
+                  >
+                    + CTA
+                  </NeuButton>
+                )}
+              </div>
+            )}
+          </>
         ) : (
           <NeuCard className="flex flex-col gap-4">
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -578,6 +705,14 @@ export function PostComposer({
                 onChange={(e) => setAiPrompt(e.target.value)}
               />
               <div className="flex flex-col justify-end gap-2">
+                <label className="flex items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={wantVariants}
+                    onChange={(e) => setWantVariants(e.target.checked)}
+                  />
+                  3 variantes
+                </label>
                 <NeuButton
                   variant="primary"
                   type="button"
@@ -600,7 +735,7 @@ export function PostComposer({
               Usa Pollinations (proveedor configurable en Ajustes). El texto se limita a{" "}
               {charLimit} caracteres
               {selectedChannels.length > 1 ? " (el canal con límite más corto)" : " según el canal"}
-              . Al generarlo pasarás automáticamente a &quot;Escribir&quot; para revisarlo.
+              . Con variantes activas recibirás 3 opciones para elegir.
             </p>
           </NeuCard>
         )}

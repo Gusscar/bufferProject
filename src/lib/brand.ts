@@ -1,4 +1,5 @@
 import { list, put } from "@vercel/blob";
+import { normalizeBrand } from "@/lib/brandRules";
 import { DEFAULT_BRAND, getStore } from "@/lib/store";
 import type { BrandProfile } from "@/types";
 
@@ -22,7 +23,7 @@ export async function getBrand(): Promise<BrandProfile> {
     const res = await fetch(blob.url, { cache: "no-store" });
     if (!res.ok) return DEFAULT_BRAND;
     const json = (await res.json()) as Partial<BrandProfile>;
-    return { ...DEFAULT_BRAND, ...json };
+    return normalizeBrand({ ...DEFAULT_BRAND, ...json });
   } catch {
     return DEFAULT_BRAND;
   }
@@ -30,7 +31,7 @@ export async function getBrand(): Promise<BrandProfile> {
 
 export async function setBrand(partial: Partial<BrandProfile>): Promise<BrandProfile> {
   const current = await getBrand();
-  const next: BrandProfile = { ...current, ...partial };
+  const next: BrandProfile = normalizeBrand({ ...current, ...partial });
   if (!blobConfigured()) {
     getStore().brand = next;
     return next;

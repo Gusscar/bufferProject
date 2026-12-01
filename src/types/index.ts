@@ -146,6 +146,46 @@ export interface BrandProfile {
   audience: string;
   visualStyle: string;
   hashtags: string;
+  /** Call to action corto al final del post (opcional). */
+  cta: string;
+}
+
+export interface EvergreenConfig {
+  enabled: boolean;
+  intervalWeeks: number;
+  minReactions: number;
+  channelIds: string[];
+  lastRunAt?: string | null;
+  /** IDs de posts originales ya republicados */
+  republishedIds: string[];
+}
+
+export interface PublishAutomation {
+  rssUrl: string;
+  sheetsCsvUrl: string;
+  defaultChannelIds: string[];
+  /** Máx. ítems a importar por corrida */
+  importLimit: number;
+  evergreen: EvergreenConfig;
+}
+
+export interface FeedItem {
+  id: string;
+  title: string;
+  text: string;
+  link?: string | null;
+  imageUrl?: string | null;
+  publishedAt?: string | null;
+  source: "rss" | "sheets";
+}
+
+export interface BestTimeSlot {
+  day: DayOfWeek;
+  hour: number;
+  score: number;
+  sampleSize: number;
+  /** Próxima fecha ISO sugerida para este slot */
+  nextDueAt: string;
 }
 
 /* ---------- Instagram / Meta inbox ---------- */
@@ -190,7 +230,7 @@ export interface InboxMessage {
   direction: "inbound" | "outbound";
 }
 
-export type SkinId = "ninos-de-la-luz" | "tribuu";
+export type SkinId = "ninos-de-la-luz" | "tribuu" | "ecloud";
 
 export interface AppStore {
   bufferApiKey?: string;
@@ -205,4 +245,5 @@ export interface AppStore {
   meta: MetaConnection;
   inboxAutomation: InboxAutomation;
   inbox: InboxMessage[];
+  publishAutomation: PublishAutomation;
 }

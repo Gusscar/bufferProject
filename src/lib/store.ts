@@ -5,6 +5,7 @@ import type {
   InboxMessage,
   KpiSnapshot,
   MetaConnection,
+  PublishAutomation,
   SkinId,
 } from "@/types";
 
@@ -18,7 +19,23 @@ export const DEFAULT_BRAND: BrandProfile = {
   tone: "",
   audience: "",
   visualStyle: "",
-  hashtags: "",
+  hashtags: "#NiñosDeLaLuz #Venezuela #Solidaridad",
+  cta: "¿Nos ayudas a seguir iluminando vidas? Comparte o escribe en comentarios.",
+};
+
+export const DEFAULT_PUBLISH_AUTOMATION: PublishAutomation = {
+  rssUrl: "",
+  sheetsCsvUrl: "",
+  defaultChannelIds: [],
+  importLimit: 5,
+  evergreen: {
+    enabled: false,
+    intervalWeeks: 4,
+    minReactions: 10,
+    channelIds: [],
+    lastRunAt: null,
+    republishedIds: [],
+  },
 };
 
 export const DEFAULT_META: MetaConnection = {
@@ -49,6 +66,7 @@ const defaults = (): AppStore => ({
   meta: { ...DEFAULT_META },
   inboxAutomation: { ...DEFAULT_INBOX_AUTOMATION },
   inbox: [],
+  publishAutomation: { ...DEFAULT_PUBLISH_AUTOMATION, evergreen: { ...DEFAULT_PUBLISH_AUTOMATION.evergreen } },
 });
 
 export function getStore(): AppStore {
@@ -61,8 +79,46 @@ export function getStore(): AppStore {
     if (!s.inboxAutomation) s.inboxAutomation = { ...DEFAULT_INBOX_AUTOMATION };
     if (!Array.isArray(s.inbox)) s.inbox = [];
     if (!s.skinId) s.skinId = "ninos-de-la-luz";
+    if (!s.publishAutomation) {
+      s.publishAutomation = {
+        ...DEFAULT_PUBLISH_AUTOMATION,
+        evergreen: { ...DEFAULT_PUBLISH_AUTOMATION.evergreen },
+      };
+    }
+    if (s.brand && s.brand.cta === undefined) s.brand.cta = "";
   }
   return globalThis.__appStore;
+}
+
+export function getPublishAutomation(): PublishAutomation {
+  const s = getStore().publishAutomation;
+  return {
+    ...DEFAULT_PUBLISH_AUTOMATION,
+    ...s,
+    evergreen: {
+      ...DEFAULT_PUBLISH_AUTOMATION.evergreen,
+      ...(s?.evergreen ?? {}),
+      republishedIds: [...(s?.evergreen?.republishedIds ?? [])],
+    },
+  };
+}
+
+export function setPublishAutomation(
+  partial: Partial<PublishAutomation> & { evergreen?: Partial<PublishAutomation["evergreen"]> },
+): PublishAutomation {
+  const current = getPublishAutomation();
+  const next: PublishAutomation = {
+    ...current,
+    ...partial,
+    evergreen: {
+      ...current.evergreen,
+      ...(partial.evergreen ?? {}),
+      republishedIds:
+        partial.evergreen?.republishedIds ?? current.evergreen.republishedIds,
+    },
+  };
+  getStore().publishAutomation = next;
+  return next;
 }
 
 export function getBufferApiKey(): string | undefined {
