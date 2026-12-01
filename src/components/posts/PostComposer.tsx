@@ -8,6 +8,7 @@ import { NeuTextarea } from "@/components/neu/NeuTextarea";
 import { NeuCard } from "@/components/neu/NeuCard";
 import { IMAGE_SIZES } from "@/lib/pollinations";
 import { cn, SERVICE_LABEL } from "@/lib/format";
+import { ChannelAvatar } from "@/components/ChannelAvatar";
 import {
   IconAlert,
   IconCheck,
@@ -106,7 +107,9 @@ export function PostComposer({
 }) {
   const isEdit = Boolean(init?.postId);
 
-  const [channelId, setChannelId] = useState(init?.channelId ?? "");
+  const [channelIds, setChannelIds] = useState<string[]>(
+    init?.channelId ? [init.channelId] : [],
+  );
   const [text, setText] = useState(init?.text ?? "");
   const [mode, setMode] = useState(init?.mode ?? "addToQueue");
   const [dueAt, setDueAt] = useState(
@@ -145,11 +148,27 @@ export function PostComposer({
     brand && (brand.mission || brand.tone || brand.audience || brand.visualStyle || brand.hashtags),
   );
 
-  const channel = useMemo(
-    () => channels.find((c) => c.id === channelId),
-    [channels, channelId],
+  const selectedChannels = useMemo(
+    () => channels.filter((c) => channelIds.includes(c.id)),
+    [channels, channelIds],
   );
-  const charLimit = CHANNEL_LIMIT(channel?.service);
+  const hasInstagram = selectedChannels.some((c) => c.service === "instagram");
+  const charLimit = useMemo(() => {
+    if (!selectedChannels.length) return CHANNEL_LIMIT(undefined);
+    return Math.min(...selectedChannels.map((c) => CHANNEL_LIMIT(c.service)));
+  }, [selectedChannels]);
+
+  function toggleChannel(id: string) {
+    if (isEdit) return;
+    setChannelIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      const ch = channels.find((c) => c.id === id);
+      if (ch?.service === "instagram" && !prev.includes(id)) {
+        applyRecommendedSize("instagram", instagramType);
+      }
+      return next;
+    });
+  }
 
   // Tamaño de imagen recomendado según el tipo de contenido de Instagram
   // (el usuario puede cambiarlo a mano con los chips de tamaño).
@@ -234,7 +253,11 @@ export function PostComposer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           system,
-          user: `${p}\n\nRed social: ${SERVICE_LABEL[channel?.service ?? ""] ?? "genérica"}. Máximo ${charLimit} caracteres.`,
+          user: `${p}\n\nRedes: ${
+            selectedChannels.length
+              ? selectedChannels.map((c) => SERVICE_LABEL[c.service] ?? c.service).join(", ")
+              : "genérica"
+          }. Máximo ${charLimit} caracteres (límite del canal más corto).`,
           maxChars: charLimit,
         }),
       });
@@ -250,60 +273,114 @@ export function PostComposer({
     }
   }
 
+  function buildPayload(channelId: string, service?: string | null): Record<string, unknown> {
+    const payload: Record<string, unknown> = {
+      channelId,
+      text,
+      mode,
+      schedulingType: "automatic",
+    };
+
+    if (imageUrl) {
+      payload.assets = [{ image: { url: imageUrl } }];
+      if (!init?.postId && mode === "customScheduled" && imageUrl && !text.trim()) {
+        payload.text = undefined;
+      }
+    }
+    if (mode === "customScheduled" && dueAt) {
+      payload.dueAt = new Date(dueAt).toISOString();
+    }
+    if (mode !== "customScheduled") payload.dueAt = undefined;
+    if (isEdit) payload.text = text || "";
+
+    if (service === "instagram") {
+      payload.metadata = {
+        instagram: { type: instagramType, shouldShareToFeed: true },
+      };
+    }
+    return payload;
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!channelId) {
-      setError("Selecciona un canal para publicar.");
+    if (!channelIds.length) {
+      setError("Selecciona al menos un canal para publicar.");
       return;
     }
     if (!text.trim() && !imageUrl) {
       setError("Escribe un texto o añade una imagen.");
       return;
     }
+    if (mode === "customScheduled" && !dueAt) {
+      setError("Indica la fecha y hora para programar.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setOk(null);
     try {
-      const payload: Record<string, unknown> = {
-        channelId,
-        text: text,
-        mode,
-        schedulingType: "automatic",
-      };
-
-      if (imageUrl) {
-        payload.assets = [{ image: { url: imageUrl } }];
-        if (!init?.postId && mode === "customScheduled" && imageUrl && !text.trim()) {
-          payload.text = undefined;
-        }
-      }
-      if (mode === "customScheduled") {
-        if (!dueAt) {
-          setError("Indica la fecha y hora para programar.");
-          setBusy(false);
-          return;
-        }
-        payload.dueAt = new Date(dueAt).toISOString();
-      }
-      if (mode !== "customScheduled") payload.dueAt = undefined;
-      if (isEdit) payload.text = text || "";
-
-      if (channel?.service === "instagram") {
-        payload.metadata = {
-          instagram: { type: instagramType, shouldShareToFeed: true },
-        };
+      if (isEdit) {
+        const channelId = channelIds[0];
+        const ch = channels.find((c) => c.id === channelId);
+        const res = await fetch("/api/buffer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            op: "editPost",
+            id: init?.postId,
+            input: buildPayload(channelId, ch?.service),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error ?? "La operación falló en Buffer.");
+        await onDone();
+        return;
       }
 
-      const op = isEdit ? "editPost" : "createPost";
-      const res = await fetch("/api/buffer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          isEdit ? { op, id: init?.postId, input: payload } : { op, input: payload },
-        ),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "La operación falló en Buffer.");
+      const results = await Promise.allSettled(
+        selectedChannels.map(async (ch) => {
+          const res = await fetch("/api/buffer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              op: "createPost",
+              input: buildPayload(ch.id, ch.service),
+            }),
+          });
+          const json = (await res.json().catch(() => ({}))) as { error?: string };
+          if (!res.ok) {
+            throw new Error(
+              `${SERVICE_LABEL[ch.service] ?? ch.service}: ${json.error ?? "falló"}`,
+            );
+          }
+          return ch;
+        }),
+      );
+
+      const okChannels = results.filter((r) => r.status === "fulfilled");
+      const failed = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+
+      if (!okChannels.length) {
+        throw new Error(
+          failed.map((f) => (f.reason instanceof Error ? f.reason.message : "Error")).join(" · "),
+        );
+      }
+
+      if (failed.length) {
+        setOk(
+          `Publicado en ${okChannels.length} canal(es). Fallaron: ${failed
+            .map((f) => (f.reason instanceof Error ? f.reason.message : "error"))
+            .join(" · ")}`,
+        );
+        await onDone();
+        return;
+      }
+
+      setOk(
+        selectedChannels.length > 1
+          ? `Misma publicación enviada a ${selectedChannels.length} canales.`
+          : "Publicación creada en Buffer.",
+      );
       await onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error inesperado.");
@@ -325,39 +402,87 @@ export function PostComposer({
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <NeuSelect
-          label={isEdit ? "Canal (no se puede cambiar)" : "Canal"}
-          required
-          disabled={isEdit}
-          value={channelId}
-          onChange={(e) => {
-            const id = e.target.value;
-            setChannelId(id);
-            applyRecommendedSize(channels.find((c) => c.id === id)?.service, instagramType);
-          }}
-        >
-          <option value="" disabled>
-            Selecciona un canal…
-          </option>
-          {channels.map((c) => (
-            <option key={c.id} value={c.id}>
-              {SERVICE_LABEL[c.service]} · {c.displayName || c.name}
-            </option>
-          ))}
-        </NeuSelect>
-        <NeuSelect
-          label="Cuándo"
-          value={mode}
-          onChange={(e) => setMode(e.target.value)}
-        >
-          {(Object.keys(MODES) as Array<keyof typeof MODES>).map((m) => (
-            <option key={m} value={m}>
-              {MODES[m]}
-            </option>
-          ))}
-        </NeuSelect>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <span className="text-sm font-semibold text-muted">
+            {isEdit ? "Canal" : "Canales"}
+            {!isEdit && (
+              <span className="ml-2 font-normal text-muted">
+                {channelIds.length
+                  ? `${channelIds.length} seleccionado${channelIds.length > 1 ? "s" : ""}`
+                  : "elige uno o varios"}
+              </span>
+            )}
+          </span>
+          {!isEdit && channels.length > 1 && (
+            <button
+              type="button"
+              className="text-xs font-semibold text-accent underline underline-offset-2"
+              onClick={() => {
+                if (channelIds.length === channels.length) setChannelIds([]);
+                else {
+                  setChannelIds(channels.map((c) => c.id));
+                  if (channels.some((c) => c.service === "instagram")) {
+                    applyRecommendedSize("instagram", instagramType);
+                  }
+                }
+              }}
+            >
+              {channelIds.length === channels.length ? "Quitar todos" : "Seleccionar todos"}
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {channels.map((c) => {
+            const selected = channelIds.includes(c.id);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                disabled={isEdit}
+                onClick={() => toggleChannel(c.id)}
+                className={cn(
+                  "neu-raised-sm flex items-center gap-2 px-3 py-2 text-left text-sm font-semibold transition-all",
+                  selected
+                    ? "ring-2 ring-accent text-foreground"
+                    : "text-muted hover:text-foreground",
+                  isEdit && "opacity-80",
+                )}
+                aria-pressed={selected}
+              >
+                <ChannelAvatar
+                  id={c.id}
+                  src={c.avatar}
+                  size={28}
+                  className="neu-pressed-sm h-7 w-7 rounded-lg object-cover"
+                />
+                <span className="leading-tight">
+                  <span className="block text-xs font-bold uppercase tracking-wide text-muted">
+                    {SERVICE_LABEL[c.service] ?? c.service}
+                  </span>
+                  <span className="block max-w-[140px] truncate text-sm">
+                    {c.displayName || c.name}
+                  </span>
+                </span>
+                {selected && <IconCheck width={14} height={14} className="text-accent" />}
+              </button>
+            );
+          })}
+        </div>
       </div>
+
+      <NeuSelect
+        label="Cuándo"
+        value={mode}
+        onChange={(e) => setMode(e.target.value)}
+        className="sm:max-w-xs"
+      >
+        {(Object.keys(MODES) as Array<keyof typeof MODES>).map((m) => (
+          <option key={m} value={m}>
+            {MODES[m]}
+          </option>
+        ))}
+      </NeuSelect>
 
       <label className="neu-raised-sm flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
         <span>
@@ -391,14 +516,14 @@ export function PostComposer({
         </span>
       </label>
 
-      {channel?.service === "instagram" && (
+      {hasInstagram && (
         <NeuSelect
           label="Tipo de publicación en Instagram"
           value={instagramType}
           onChange={(e) => {
             const value = e.target.value as "post" | "story" | "reel";
             setInstagramType(value);
-            applyRecommendedSize(channel?.service, value);
+            applyRecommendedSize("instagram", value);
           }}
           className="sm:max-w-xs"
         >
@@ -473,8 +598,9 @@ export function PostComposer({
             </div>
             <p className="text-xs text-muted">
               Usa Pollinations (proveedor configurable en Ajustes). El texto se limita a{" "}
-              {charLimit} caracteres según el canal. Al generarlo pasarás automáticamente a
-              &quot;Escribir&quot; para revisarlo y editarlo antes de publicar.
+              {charLimit} caracteres
+              {selectedChannels.length > 1 ? " (el canal con límite más corto)" : " según el canal"}
+              . Al generarlo pasarás automáticamente a &quot;Escribir&quot; para revisarlo.
             </p>
           </NeuCard>
         )}
@@ -583,7 +709,7 @@ export function PostComposer({
                 <div>
                   <span className="mb-1.5 block text-xs font-semibold text-muted">
                     Tamaño
-                    {channel?.service === "instagram" && (
+                    {hasInstagram && (
                       <> · recomendado para {INSTAGRAM_TYPES[instagramType].toLowerCase()}</>
                     )}
                   </span>
@@ -674,8 +800,21 @@ export function PostComposer({
         <NeuButton variant="ghost" type="button" onClick={() => onDone()}>
           Cancelar
         </NeuButton>
-        <NeuButton variant="primary" type="submit" loading={busy} disabled={generating || generatingText || uploading}>
-          {busy ? "Guardando…" : isEdit ? "Guardar cambios" : "Crear publicación"}
+        <NeuButton
+          variant="primary"
+          type="submit"
+          loading={busy}
+          disabled={generating || generatingText || uploading || (!isEdit && !channelIds.length)}
+        >
+          {busy
+            ? channelIds.length > 1
+              ? `Publicando en ${channelIds.length}…`
+              : "Guardando…"
+            : isEdit
+              ? "Guardar cambios"
+              : channelIds.length > 1
+                ? `Crear en ${channelIds.length} canales`
+                : "Crear publicación"}
         </NeuButton>
       </div>
     </form>
