@@ -1,5 +1,5 @@
 import { cacheGet, cacheSet } from "@/lib/store";
-import { resolveBufferApiKey } from "@/lib/secrets";
+import { resolveBufferApiKey, sanitizeBufferApiKey } from "@/lib/secrets";
 import { translateApiError, translateErrorCode } from "@/lib/errorTranslate";
 import type {
   Account,
@@ -11,7 +11,8 @@ import type {
   SchedulingType,
 } from "@/types";
 
-export const BUFFER_ENDPOINT = "https://api.buffer.com/graphql";
+/** Docs oficiales: https://developers.buffer.com/guides/getting-started.html */
+export const BUFFER_ENDPOINT = "https://api.buffer.com";
 
 export class BufferError extends Error {
   status?: number;
@@ -47,7 +48,7 @@ export async function bufferFetch<T>(
   variables?: Record<string, unknown>,
   opts: { bypass?: boolean } = {},
 ): Promise<T> {
-  const apiKey = await resolveBufferApiKey();
+  const apiKey = sanitizeBufferApiKey((await resolveBufferApiKey()) ?? "");
   if (!apiKey) throw new BufferNotConfigured();
 
   const cacheKey = `buffer:${query}:${JSON.stringify(variables ?? {})}`;

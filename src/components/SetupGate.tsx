@@ -43,14 +43,16 @@ export async function SetupGate() {
             >
               Buffer → Settings → API
             </a>{" "}
-            y crea una <strong>personal API key</strong>.
+            → pestaña <strong>Personal Access</strong>.
           </li>
           <li>
-            La sección <strong>KPIs</strong> (métricas) usa el scope{" "}
-            <code className="rounded bg-black/5 px-1.5 py-0.5 text-xs">insightsRead</code>,
-            que las personal API keys ya incluyen.
+            Crea una key nueva, usa el botón <strong>Copy key</strong> (la pantalla la
+            enmascara; no copies solo lo visible) y pégala abajo completa.
           </li>
-          <li>Pega la clave abajo y empieza a gestionar tus publicaciones.</li>
+          <li>
+            Si ves “Switch to your organization”, cambia a tu organización personal
+            primero. El email de Buffer debe estar verificado.
+          </li>
         </ol>
         <SetupForm />
         <div className="mt-6 flex items-start gap-2 rounded-xl bg-warning/10 p-3 text-xs leading-5 text-warning">

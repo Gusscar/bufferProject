@@ -10,6 +10,16 @@ import {
 const BUFFER_KEY_PATH = "config/buffer-api-key.json";
 const POLLINATIONS_KEY_PATH = "config/pollinations-api-key.json";
 
+/** Limpia lo que el usuario pega (Bearer duplicado, espacios, saltos). */
+export function sanitizeBufferApiKey(raw: string): string {
+  return raw
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .replace(/^Bearer\s+/i, "")
+    .replace(/\s+/g, "")
+    .trim();
+}
+
 function blobConfigured(): boolean {
   return Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
 }
@@ -65,9 +75,13 @@ export async function ensureSecretsHydrated(): Promise<void> {
 }
 
 export async function resolveBufferApiKey(): Promise<string | undefined> {
-  if (process.env.BUFFER_API_KEY) return process.env.BUFFER_API_KEY;
+  if (process.env.BUFFER_API_KEY) {
+    const fromEnv = sanitizeBufferApiKey(process.env.BUFFER_API_KEY);
+    return fromEnv || undefined;
+  }
   await ensureSecretsHydrated();
-  return getBufferApiKey();
+  const fromStore = getBufferApiKey();
+  return fromStore ? sanitizeBufferApiKey(fromStore) || undefined : undefined;
 }
 
 export async function resolvePollinationsApiKey(): Promise<string | undefined> {
@@ -77,7 +91,7 @@ export async function resolvePollinationsApiKey(): Promise<string | undefined> {
 }
 
 export async function persistBufferApiKey(key: string): Promise<void> {
-  const trimmed = key.trim();
+  const trimmed = sanitizeBufferApiKey(key);
   if (!trimmed) throw new Error("La API key no puede estar vacía.");
   setBufferApiKey(trimmed);
   await writeSecret(BUFFER_KEY_PATH, trimmed);

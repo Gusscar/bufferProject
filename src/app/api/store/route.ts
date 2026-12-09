@@ -64,8 +64,8 @@ export async function POST(request: Request) {
       });
 
     case "setKey": {
-      const key = body.key.trim();
-      if (!key) {
+      const key = body.key;
+      if (!key?.trim()) {
         return NextResponse.json({ error: "La API key no puede estar vacía." }, { status: 400 });
       }
       try {
