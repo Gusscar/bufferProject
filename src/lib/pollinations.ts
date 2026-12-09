@@ -1,4 +1,5 @@
-import { getStore, getPollinationsApiKey } from "@/lib/store";
+import { getStore } from "@/lib/store";
+import { resolvePollinationsApiKey } from "@/lib/secrets";
 
 export const IMAGE_BASE = "https://gen.pollinations.ai/image";
 
@@ -46,7 +47,7 @@ export function listImageModels(): string[] {
 
 export async function probeImage(prompt: string): Promise<boolean> {
   try {
-    const apiKey = getPollinationsApiKey();
+    const apiKey = await resolvePollinationsApiKey();
     const url = buildImageUrl(prompt, { width: 64, height: 64 });
     const res = await fetch(url, {
       method: "GET",

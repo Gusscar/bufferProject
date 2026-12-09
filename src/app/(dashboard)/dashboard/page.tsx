@@ -1,5 +1,5 @@
 import { SetupGate } from "@/components/SetupGate";
-import { getBufferApiKey } from "@/lib/store";
+import { isBufferConfigured } from "@/lib/secrets";
 import {
   BufferError,
   getAccount,
@@ -14,7 +14,7 @@ import type { Account, AggregatedMetrics, Channel, PostsPage } from "@/types";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  if (!getBufferApiKey()) return <SetupGate />;
+  if (!(await isBufferConfigured())) return <SetupGate />;
 
   let account: Account;
   let organizationId: string | undefined;

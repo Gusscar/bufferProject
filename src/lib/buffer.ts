@@ -1,4 +1,5 @@
-import { cacheGet, cacheSet, getBufferApiKey } from "@/lib/store";
+import { cacheGet, cacheSet } from "@/lib/store";
+import { resolveBufferApiKey } from "@/lib/secrets";
 import { translateApiError, translateErrorCode } from "@/lib/errorTranslate";
 import type {
   Account,
@@ -46,7 +47,7 @@ export async function bufferFetch<T>(
   variables?: Record<string, unknown>,
   opts: { bypass?: boolean } = {},
 ): Promise<T> {
-  const apiKey = getBufferApiKey();
+  const apiKey = await resolveBufferApiKey();
   if (!apiKey) throw new BufferNotConfigured();
 
   const cacheKey = `buffer:${query}:${JSON.stringify(variables ?? {})}`;

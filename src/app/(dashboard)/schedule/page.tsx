@@ -1,5 +1,5 @@
 import { SetupGate } from "@/components/SetupGate";
-import { getBufferApiKey } from "@/lib/store";
+import { isBufferConfigured } from "@/lib/secrets";
 import { BufferError, getAccount, getChannels } from "@/lib/buffer";
 import { ScheduleBoard } from "@/components/schedule/ScheduleBoard";
 import { ErrorPanel } from "@/components/ErrorPanel";
@@ -8,7 +8,7 @@ import type { Channel } from "@/types";
 export const dynamic = "force-dynamic";
 
 export default async function SchedulePage() {
-  if (!getBufferApiKey()) return <SetupGate />;
+  if (!(await isBufferConfigured())) return <SetupGate />;
 
   let organizationId: string | undefined;
 

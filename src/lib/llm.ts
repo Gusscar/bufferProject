@@ -1,4 +1,5 @@
-import { getPollinationsApiKey, getStore } from "@/lib/store";
+import { getStore } from "@/lib/store";
+import { resolvePollinationsApiKey } from "@/lib/secrets";
 import { translateApiError } from "@/lib/errorTranslate";
 
 export const LLM_BASE_URL = "https://gen.pollinations.ai/v1";
@@ -27,8 +28,8 @@ export function getLlmModel(): string {
   return process.env.LLM_MODEL || getStore().llmModel || LLM_DEFAULT_MODEL;
 }
 
-export function getLlmApiKey(): string | undefined {
-  return process.env.LLM_API_KEY || getPollinationsApiKey();
+export async function getLlmApiKey(): Promise<string | undefined> {
+  return process.env.LLM_API_KEY || (await resolvePollinationsApiKey());
 }
 
 export function getLlmBaseUrl(): string {
@@ -44,7 +45,7 @@ export async function llmChat(
   messages: LlmMessage[],
   opts: { maxTokens?: number; temperature?: number } = {},
 ): Promise<string> {
-  const apiKey = getLlmApiKey();
+  const apiKey = await getLlmApiKey();
   if (!apiKey) throw new LlmNotConfigured();
 
   const res = await fetch(`${getLlmBaseUrl()}/chat/completions`, {

@@ -11,22 +11,31 @@ export function SetupForm() {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setOk(null);
     try {
       const res = await fetch("/api/store", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "setKey", key }),
+        body: JSON.stringify({ action: "setKey", key: key.trim() }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error ?? "No se pudo guardar la clave.");
+        setError(json.error ?? "No se pudo guardar o validar la clave.");
         return;
       }
+      const name = json.account?.name || json.account?.email;
+      setOk(
+        name
+          ? `Conectado como ${name}. Cargando panel…`
+          : "Clave válida. Cargando panel…",
+      );
+      setKey("");
       router.refresh();
     } catch {
       setError("Error de red al guardar la clave.");
@@ -52,12 +61,17 @@ export function SetupForm() {
           <IconAlert width={16} height={16} /> {error}
         </p>
       )}
+      {ok && (
+        <p className="flex items-center gap-2 rounded-xl bg-teal-soft px-3 py-2 text-sm font-medium text-teal">
+          <IconCheck width={16} height={16} /> {ok}
+        </p>
+      )}
       <NeuButton type="submit" variant="primary" size="lg" loading={busy} className="w-full">
-        {busy ? "Verificando…" : "Conectar Buffer"}
+        {busy ? "Verificando con Buffer…" : "Conectar Buffer"}
       </NeuButton>
       <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted">
         <IconCheck width={13} height={13} className="text-teal" />
-        También puedes definir BUFFER_API_KEY en tu archivo .env.local
+        En Vercel también puedes definir BUFFER_API_KEY en Environment Variables
       </p>
     </form>
   );

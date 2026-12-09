@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { buildImageUrl, IMAGE_SIZES } from "@/lib/pollinations";
-import { getPollinationsApiKey } from "@/lib/store";
+import { resolvePollinationsApiKey } from "@/lib/secrets";
 import { translateApiError } from "@/lib/errorTranslate";
 
 const MAX_PROMPT = 1200;
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const apiKey = getPollinationsApiKey();
+  const apiKey = await resolvePollinationsApiKey();
   if (!apiKey) {
     return NextResponse.json(
       {
@@ -145,7 +145,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const apiKey = getPollinationsApiKey();
+  const apiKey = await resolvePollinationsApiKey();
   if (!apiKey) {
     return NextResponse.json(
       {

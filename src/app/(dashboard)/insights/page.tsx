@@ -1,5 +1,6 @@
 import { SetupGate } from "@/components/SetupGate";
-import { getBufferApiKey, listSnapshots } from "@/lib/store";
+import { listSnapshots } from "@/lib/store";
+import { isBufferConfigured } from "@/lib/secrets";
 import { BufferError, getAccount, getAggregatedMetrics } from "@/lib/buffer";
 import { InsightsBoard } from "@/components/insights/InsightsBoard";
 import { ErrorPanel } from "@/components/ErrorPanel";
@@ -8,7 +9,7 @@ import type { KpiSnapshot, PostMetric } from "@/types";
 export const dynamic = "force-dynamic";
 
 export default async function InsightsPage() {
-  if (!getBufferApiKey()) return <SetupGate />;
+  if (!(await isBufferConfigured())) return <SetupGate />;
 
   let organizationId: string | undefined;
 

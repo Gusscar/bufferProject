@@ -1,14 +1,13 @@
 import { AutomationsBoard } from "@/components/automations/AutomationsBoard";
 import { getAccount, getChannels, BufferError } from "@/lib/buffer";
 import { loadPublishAutomation } from "@/lib/publishAutomation";
-import { getStore } from "@/lib/store";
+import { isBufferConfigured } from "@/lib/secrets";
 import type { Channel } from "@/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function AutomationsPage() {
-  const store = getStore();
-  const configured = Boolean(process.env.BUFFER_API_KEY) || Boolean(store.bufferApiKey);
+  const configured = await isBufferConfigured();
 
   let organizationId = "";
   let channels: Channel[] = [];

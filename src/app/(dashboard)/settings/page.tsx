@@ -2,6 +2,7 @@ import { getStore, getPublicBaseUrl } from "@/lib/store";
 import { getBrand } from "@/lib/brand";
 import { getAccount, getChannels, BufferError } from "@/lib/buffer";
 import { getMetaConfig, isMetaConfigured } from "@/lib/meta";
+import { isBufferConfigured } from "@/lib/secrets";
 import { getActiveSkinId, listSkins } from "@/lib/skins";
 import { SettingsForm } from "@/components/settings/SettingsForm";
 import type { Account, Channel } from "@/types";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const store = getStore();
-  const configured = Boolean(process.env.BUFFER_API_KEY) || Boolean(store.bufferApiKey);
+  const configured = await isBufferConfigured();
 
   let account: Account | null = null;
   let channels: Channel[] = [];

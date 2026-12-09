@@ -4,11 +4,15 @@ import {
   deleteSnapshot,
   getStore,
   listSnapshots,
-  setBufferApiKey,
-  setPollinationsApiKey,
 } from "@/lib/store";
 import { getBrand, setBrand } from "@/lib/brand";
 import { getActiveSkinId, listSkins, setActiveSkinId } from "@/lib/skins";
+import {
+  isBufferConfigured,
+  persistBufferApiKey,
+  persistPollinationsApiKey,
+} from "@/lib/secrets";
+import { BufferError, getAccount } from "@/lib/buffer";
 import type { BrandProfile, SkinId } from "@/types";
 
 type Body =
@@ -28,7 +32,7 @@ type Body =
 export async function GET() {
   const store = getStore();
   return NextResponse.json({
-    configured: Boolean(process.env.BUFFER_API_KEY) || Boolean(store.bufferApiKey),
+    configured: await isBufferConfigured(),
     model: store.pollinationsModel,
     llmModel: store.llmModel,
     snapshots: listSnapshots(),
@@ -55,8 +59,7 @@ export async function POST(request: Request) {
   switch (body.action) {
     case "list":
       return NextResponse.json({
-        configured:
-          Boolean(process.env.BUFFER_API_KEY) || Boolean(getStore().bufferApiKey),
+        configured: await isBufferConfigured(),
         snapshots: listSnapshots(),
       });
 
@@ -65,8 +68,28 @@ export async function POST(request: Request) {
       if (!key) {
         return NextResponse.json({ error: "La API key no puede estar vacía." }, { status: 400 });
       }
-      setBufferApiKey(key);
-      return NextResponse.json({ ok: true });
+      try {
+        await persistBufferApiKey(key);
+        // Verifica contra Buffer antes de confirmar
+        const account = await getAccount();
+        return NextResponse.json({
+          ok: true,
+          account: {
+            id: account.id,
+            email: account.email,
+            name: account.name,
+          },
+        });
+      } catch (err) {
+        const message =
+          err instanceof BufferError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : "No se pudo guardar o validar la clave.";
+        const status = err instanceof BufferError && err.status ? err.status : 400;
+        return NextResponse.json({ error: message }, { status });
+      }
     }
 
     case "setPollinationsKey": {
@@ -74,8 +97,15 @@ export async function POST(request: Request) {
       if (!key) {
         return NextResponse.json({ error: "La API key no puede estar vacía." }, { status: 400 });
       }
-      setPollinationsApiKey(key);
-      return NextResponse.json({ ok: true });
+      try {
+        await persistPollinationsApiKey(key);
+        return NextResponse.json({ ok: true });
+      } catch (err) {
+        return NextResponse.json(
+          { error: err instanceof Error ? err.message : "No se pudo guardar la clave." },
+          { status: 400 },
+        );
+      }
     }
 
     case "setModel": {
